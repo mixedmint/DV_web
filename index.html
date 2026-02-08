@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='utf-8' />
+    <title>Public Transport Accessibility Levels (PTAL) for London 2023</title>
+    <meta name='viewport' content='initial-scale=1,maximum-scale=1,user-scalable=no' />
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.17.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.17.0/mapbox-gl.js"></script>
+    <link href='PTALforLondon2023.css' rel='stylesheet' />  
+    
+    <style>
+        body { margin:0; padding:0; }
+        #map { position:absolute; top:0; bottom:0; width:100%; }
+    </style>
+</head>
+<body>
+
+<div id='map'></div>
+
+
+<div class='map-overlay'>  <!-- This div contains the legend information and data attribution -->
+    <div class='map-overlay-inner'>
+        <h1 id="title">Public Transport Accessibility Levels (PTAL) for London 2023</h1>
+        <p>PTAL Score, London 2023. Data source: <a href="https://gis-tfl.opendata.arcgis.com/search?q=PTAL">TfL GIS Open Data Hub</a>. Map Design: Ruijue Song. Data scale: MSOA and LSOA.</p>
+        	<table id="legendValues">
+                <tr><td class="colsq" style="background-color:#4575b4;">&nbsp;</td><td class="value">&nbsp;1a (Worst)</td></tr>
+                <tr><td class="colsq" style="background-color:#74add1;">&nbsp;</td><td class="value">&nbsp;1b</td></tr>
+                <tr><td class="colsq" style="background-color:#abd9e9;">&nbsp;</td><td class="value">&nbsp;2</td></tr>
+                <tr><td class="colsq" style="background-color:#e0f3f8;">&nbsp;</td><td class="value">&nbsp;3</td></tr>
+                <tr><td class="colsq" style="background-color:#fee090;">&nbsp;</td><td class="value">&nbsp;4</td></tr>
+                <tr><td class="colsq" style="background-color:#fdae61;">&nbsp;</td><td class="value">&nbsp;5</td></tr>
+                <tr><td class="colsq" style="background-color:#f46d43;">&nbsp;</td><td class="value">&nbsp;6a</td></tr>
+                <tr><td class="colsq" style="background-color:#d73027;">&nbsp;</td><td class="value">&nbsp;6b (Best)</td></tr>
+	        </table>
+            <p class="legend-note">
+            <strong>Note:</strong><br>
+            <em>Higher PTAL grades indicate better access to transit.</em> 
+            <br>
+            <em>*AI Score (Access Index) represents the calculated connectivity value in selected area.</em>
+        </p>
+        <h3 id="laname">Hover over an Area</h3>
+	</div>
+</div>
+
+<script>
+    mapboxgl.accessToken = 'pk.eyJ1IjoibWludDExMTEiLCJhIjoiY21raXRlZXZlMHV6ZzNkcXQ1dXcyMmhodiJ9.Ins4QfjMA0v0UPEjw71GHg'; // Put your Mapbox Public Access token here
+
+    // Load a new map in the 'map' HTML div
+    var map = new mapboxgl.Map({
+    container: 'map', // container id
+    style: 'mapbox://styles/mint1111/cml51t7sm000801qydxx32fqn', // location of the stylesheet with the house price data layers included
+    center: [-0.24, 51.50], // starting position [lng, lat]
+    zoom: 9, // starting zoom
+    hash: true
+    });
+
+ map.addControl(new mapboxgl.NavigationControl());
+ map.addControl(new mapboxgl.ScaleControl(), 'bottom-right');
+
+// disable map rotation using right click + drag
+map.dragRotate.disable();
+
+// disable map rotation using touch rotation gesture
+map.touchZoomRotate.disableRotation();
+
+
+map.on('load', function() {
+    
+
+    // 1. highlight layers
+    // a. MSOA highlight layer
+    map.addLayer({
+        id: 'msoa-highlight',
+        type: 'line',
+        source: {
+            type: 'vector',
+            url: 'mapbox://mint1111.65x21j4f' 
+        },
+        'source-layer': 'MSOA_PTAL-asoxcf', 
+        maxzoom: 10, 
+        paint: {
+            'line-color': '#404040', 
+            'line-width': 3,
+            'line-opacity': 0.7  
+        },
+        filter: ['==', 'MSOA21CD', ''] 
+    });
+
+    // b. LSOA highlight layer
+    map.addLayer({
+        id: 'lsoa-highlight',
+        type: 'line',
+        source: {
+            type: 'vector',
+            url: 'mapbox://mint1111.30lf1evk' 
+        },
+        'source-layer': 'LSOA_PTAL-6s78cj', 
+        minzoom: 10, 
+        paint: {
+            'line-color': '#404040', 
+            'line-width': 3,
+            'line-opacity': 0.7
+        },
+        filter: ['==', 'LSOA21CD', '']
+    });
+
+
+    // 2. mouse hover interaction
+    map.on('mousemove', function(e) {
+        
+        var features = map.queryRenderedFeatures(e.point, {
+            layers: ['lsoa-ptal-6s78cj', 'msoa-ptal-asoxcf'] 
+        });
+
+        if (features.length > 0) {
+            var topFeature = features[0];
+            var props = topFeature.properties;
+            
+            // a. data extraction
+            var areaCode, areaName, ptalGrade, aiScore;
+
+            // if mouse hover LOSA
+            if (props.LSOA21CD) {
+                areaCode = props.LSOA21CD;
+                areaName = props.LSOA21NM;
+                
+                ptalGrade = props['LSOA_aggregated_PTAL_stats_2023_MEAN_PTAL_'] || "N/A";
+                var rawScore = props['LSOA_aggregated_PTAL_stats_2023_mean_AI']; 
+                aiScore = rawScore ? Number(rawScore).toFixed(2) : "N/A";
+            } 
+            // if mouse hover MOSA
+            else if (props.MSOA21CD) {
+                areaCode = props.MSOA21CD;
+                areaName = props.MSOA21NM;
+                
+                ptalGrade = props['MSOA_aggregated_PTAL_stats_2023_MEAN_PTAL_'] || "N/A";
+                var rawScore = props['MSOA_aggregated_PTAL_stats_2023_mean_AI'];
+                aiScore = rawScore ? Number(rawScore).toFixed(2) : "N/A";
+            }
+
+            // b. update info box
+            var content = "<h3>" + areaName + "</h3>" +
+                          "<table style='width:100%; margin-top:5px;'>" +
+                          "<tr><td><strong>PTAL Grade:</strong></td><td style='text-align:right; font-size:1.2em; font-weight:bold; color:#313695;'>" + ptalGrade + "</td></tr>" +
+                          "<tr><td><strong>AI Score:</strong></td><td style='text-align:right;'>" + aiScore + "</td></tr>" +
+                          "<tr><td colspan='2' style='font-size:0.8em; color:#666; padding-top:5px;'>ID: " + areaCode + "</td></tr>" +
+                          "</table>";
+            
+            document.getElementById('laname').innerHTML = content;
+
+            // c. highlight
+            if (props.LSOA21CD) {
+                map.setFilter('lsoa-highlight', ['==', 'LSOA21CD', areaCode]);
+                map.setFilter('msoa-highlight', ['==', 'MSOA21CD', '']); 
+            } else if (props.MSOA21CD) {
+                map.setFilter('msoa-highlight', ['==', 'MSOA21CD', areaCode]);
+                map.setFilter('lsoa-highlight', ['==', 'LSOA21CD', '']);
+            }
+
+            map.getCanvas().style.cursor = 'pointer';
+
+        } else {
+            document.getElementById('laname').innerHTML = "<h3>Hover over an area</h3><p>Zoom to see local details</p>";
+            
+            map.setFilter('lsoa-highlight', ['==', 'LSOA21CD', '']);
+            map.setFilter('msoa-highlight', ['==', 'MSOA21CD', '']);
+            
+            map.getCanvas().style.cursor = '';
+        }
+
+    });
+});
+
+</script>
+
+</body>
+</html>
